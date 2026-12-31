@@ -42,84 +42,67 @@
       background: #000000;
     }
 
-    /* Глитч-текст */
-    .glitch-text {
+    /* ===== МОБИЛЬНО-СОВМЕСТИМЫЙ ГЛИТЧ-СТЕК ===== */
+    .glitch-stack {
       position: absolute;
       left: 50%;
+      display: grid;
+      place-items: center;
       font-family: 'Press Start 2P', 'Courier New', monospace;
       font-weight: 400;
-      line-height: 1.5;
-      letter-spacing: 0.03em;
+      line-height: 1.55;
+      letter-spacing: 0.02em;
       text-transform: uppercase;
-      white-space: pre-line;
-      word-break: break-word;
-      overflow-wrap: break-word;
       text-align: center;
-      color: #ff1e42;
-      text-shadow: 0 0 10px rgba(255, 30, 66, 0.55);
       pointer-events: none;
       z-index: 10;
     }
-    .glitch-text::before,
-    .glitch-text::after {
-      content: attr(data-text);
-      position: absolute;
-      top: 0;
-      left: 0;
+    .glitch-layer {
+      grid-area: 1 / 1;
+      display: block;
       width: 100%;
-      height: 100%;
-      pointer-events: none;
-      text-transform: uppercase;
-      white-space: pre-line;
-      word-break: break-word;
-      overflow-wrap: break-word;
+      white-space: nowrap;
       text-align: center;
-      line-height: inherit;
+      pointer-events: none;
     }
-    .glitch-text::before {
+    .glitch-main {
+      position: relative;
+      z-index: 3;
+      color: #ff1e42;
+      text-shadow: 0 0 6px rgba(255, 30, 66, 0.35);
+    }
+    .glitch-cyan {
+      position: relative;
+      z-index: 1;
       color: #00f0ff;
-      text-shadow: -2px 0 #00f0ff;
-      transform: translate(-2.5px, -1.5px);
-      clip-path: polygon(
-        0 0%, 100% 0%, 100% 20%, 0 20%,
-        0 26%, 100% 26%, 100% 46%, 0 46%,
-        0 54%, 100% 54%, 100% 74%, 0 74%,
-        0 80%, 100% 80%, 100% 100%, 0 100%
-      );
-      animation: glitchTop 1.8s infinite linear alternate-reverse;
-      opacity: 0.8;
+      opacity: 0.78;
+      text-shadow: none;
+      transform: translateX(-1.5px);
+      clip-path: inset(0 0 64% 0);
+      -webkit-clip-path: inset(0 0 64% 0);
+      animation: glitchSliceCyan 2.8s infinite steps(1, end);
     }
-    .glitch-text::after {
+    .glitch-magenta {
+      position: relative;
+      z-index: 2;
       color: #ff0055;
-      text-shadow: 2px 0 #ff0055;
-      transform: translate(2.5px, 1.5px);
-      clip-path: polygon(
-        0 8%, 100% 8%, 100% 24%, 0 24%,
-        0 32%, 100% 32%, 100% 50%, 0 50%,
-        0 58%, 100% 58%, 100% 78%, 0 78%,
-        0 86%, 100% 86%, 100% 100%, 0 100%
-      );
-      animation: glitchBottom 1.5s infinite linear alternate-reverse;
-      opacity: 0.8;
+      opacity: 0.78;
+      text-shadow: none;
+      transform: translateX(1.5px);
+      clip-path: inset(64% 0 0 0);
+      -webkit-clip-path: inset(64% 0 0 0);
+      animation: glitchSliceMagenta 2.3s infinite steps(1, end);
     }
-    .glitch-text.burst {
-      animation: glitchSkew 0.14s steps(2, end) 2;
+
+    /* Вспышка глитча по всем строкам (краткая, читаемая) */
+    .glitch-stack.burst .glitch-main {
+      animation: mainJitter 0.14s steps(2, end) 2;
     }
-    .glitch-text.burst::before {
-      transform: translate(-6px, -2px);
-      clip-path: polygon(
-        0 0%, 100% 0%, 100% 35%, 0 35%,
-        0 45%, 100% 45%, 100% 80%, 0 80%,
-        0 90%, 100% 90%, 100% 100%, 0 100%
-      );
+    .glitch-stack.burst .glitch-cyan {
+      animation: burstCyan 0.28s steps(2, end) 1;
     }
-    .glitch-text.burst::after {
-      transform: translate(6px, 2px);
-      clip-path: polygon(
-        0 15%, 100% 15%, 100% 50%, 0 50%,
-        0 60%, 100% 60%, 100% 95%, 0 95%,
-        0 100%, 100% 100%
-      );
+    .glitch-stack.burst .glitch-magenta {
+      animation: burstMagenta 0.28s steps(2, end) 1;
     }
 
     /* Стартовый экран */
@@ -195,13 +178,13 @@
       transform: translateY(0);
     }
 
-    /* Поздравление — крупнее и ниже сердца */
+    /* Финальное поздравление — крупное, ниже сердца, в 4 строки */
     #greeting {
       top: 68%;
       width: 92%;
       max-width: 380px;
       font-size: clamp(12px, 3.8vw, 18px);
-      line-height: 1.5;
+      line-height: 1.55;
       transform: translate(-50%, 12px) scale(0.92);
       opacity: 0;
       transition: opacity 0.15s ease, transform 0.20s cubic-bezier(0.22, 1, 0.36, 1);
@@ -212,40 +195,58 @@
       transform: translate(-50%, 0) scale(1);
     }
 
-    @keyframes glitchTop {
-      0%   { clip-path: polygon(0 0%, 100% 0%, 100% 18%, 0 18%, 0 28%, 100% 28%, 100% 45%, 0 45%, 0 55%, 100% 55%, 100% 72%, 0 72%, 0 82%, 100% 82%, 100% 100%, 0 100%); transform: translate(-3px, -2px); }
-      25%  { clip-path: polygon(0 5%, 100% 5%, 100% 25%, 0 25%, 0 33%, 100% 33%, 100% 52%, 0 52%, 0 62%, 100% 62%, 100% 80%, 0 80%, 0 88%, 100% 88%, 100% 100%, 0 100%); transform: translate(2.5px, -1px); }
-      50%  { clip-path: polygon(0 0%, 100% 0%, 100% 22%, 0 22%, 0 30%, 100% 30%, 100% 48%, 0 48%, 0 58%, 100% 58%, 100% 75%, 0 75%, 0 85%, 100% 85%, 100% 100%, 0 100%); transform: translate(-2px, 1.5px); }
-      75%  { clip-path: polygon(0 0%, 100% 0%, 100% 15%, 0 15%, 0 27%, 100% 27%, 100% 44%, 0 44%, 0 56%, 100% 56%, 100% 70%, 0 70%, 0 83%, 100% 83%, 100% 100%, 0 100%); transform: translate(3px, 1px); }
-      100% { clip-path: polygon(0 0%, 100% 0%, 100% 20%, 0 20%, 0 30%, 100% 30%, 100% 50%, 0 50%, 0 60%, 100% 60%, 100% 78%, 0 78%, 0 88%, 100% 88%, 100% 100%, 0 100%); transform: translate(-2.5px, -1.5px); }
+    /* Плавное чередование полос глитча по всем строкам */
+    @keyframes glitchSliceCyan {
+      0%, 20%, 100% { clip-path: inset(0 0 64% 0); -webkit-clip-path: inset(0 0 64% 0); transform: translateX(-1.5px); }
+      21%, 45%      { clip-path: inset(32% 0 32% 0); -webkit-clip-path: inset(32% 0 32% 0); transform: translateX(-1.5px); }
+      46%, 74%      { clip-path: inset(64% 0 0 0); -webkit-clip-path: inset(64% 0 0 0); transform: translateX(-1.5px); }
+      75%, 95%      { clip-path: inset(18% 0 42% 0); -webkit-clip-path: inset(18% 0 42% 0); transform: translateX(-2px); }
     }
-    @keyframes glitchBottom {
-      0%   { clip-path: polygon(0 10%, 100% 10%, 100% 28%, 0 28%, 0 38%, 100% 38%, 100% 58%, 0 58%, 0 68%, 100% 68%, 100% 86%, 0 86%, 0 94%, 100% 94%, 100% 100%, 0 100%); transform: translate(3px, 1.5px); }
-      33%  { clip-path: polygon(0 0%, 100% 0%, 100% 16%, 0 16%, 0 26%, 100% 26%, 100% 46%, 0 46%, 0 56%, 100% 56%, 100% 76%, 0 76%, 0 84%, 100% 84%, 100% 100%, 0 100%); transform: translate(-2.5px, 1px); }
-      66%  { clip-path: polygon(0 6%, 100% 6%, 100% 22%, 0 22%, 0 34%, 100% 34%, 100% 54%, 0 54%, 0 64%, 100% 64%, 100% 82%, 0 82%, 0 90%, 100% 90%, 100% 100%, 0 100%); transform: translate(2px, -1.5px); }
-      100% { clip-path: polygon(0 10%, 100% 10%, 100% 28%, 0 28%, 0 38%, 100% 38%, 100% 58%, 0 58%, 0 68%, 100% 68%, 100% 86%, 0 86%, 0 94%, 100% 94%, 100% 100%, 0 100%); transform: translate(3px, 1.5px); }
+    @keyframes glitchSliceMagenta {
+      0%, 18%, 100% { clip-path: inset(62% 0 0 0); -webkit-clip-path: inset(62% 0 0 0); transform: translateX(1.5px); }
+      19%, 44%      { clip-path: inset(28% 0 36% 0); -webkit-clip-path: inset(28% 0 36% 0); transform: translateX(1.5px); }
+      45%, 72%      { clip-path: inset(0 0 66% 0); -webkit-clip-path: inset(0 0 66% 0); transform: translateX(1.5px); }
+      73%, 94%      { clip-path: inset(45% 0 20% 0); -webkit-clip-path: inset(45% 0 20% 0); transform: translateX(2px); }
     }
-    @keyframes glitchSkew {
-      0%   { transform: translate(-50%, 0) skewX(0deg); }
-      25%  { transform: translate(calc(-50% - 3px), 0) skewX(-6deg); }
-      50%  { transform: translate(calc(-50% + 3px), 0) skewX(5deg); }
-      75%  { transform: translate(calc(-50% - 2px), -1px) skewX(-3deg); }
-      100% { transform: translate(-50%, 0) skewX(0deg); }
+
+    @keyframes mainJitter {
+      0%   { transform: translateX(0); }
+      25%  { transform: translateX(-1px); }
+      50%  { transform: translateX(1px); }
+      75%  { transform: translateX(-1px); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes burstCyan {
+      0%   { clip-path: inset(0 0 50% 0); -webkit-clip-path: inset(0 0 50% 0); transform: translateX(-3.5px); }
+      50%  { clip-path: inset(50% 0 0 0); -webkit-clip-path: inset(50% 0 0 0); transform: translateX(-3px); }
+      100% { clip-path: inset(0 0 0 0); -webkit-clip-path: inset(0 0 0 0); transform: translateX(-2px); }
+    }
+    @keyframes burstMagenta {
+      0%   { clip-path: inset(50% 0 0 0); -webkit-clip-path: inset(50% 0 0 0); transform: translateX(3.5px); }
+      50%  { clip-path: inset(0 0 50% 0); -webkit-clip-path: inset(0 0 50% 0); transform: translateX(3px); }
+      100% { clip-path: inset(0 0 0 0); -webkit-clip-path: inset(0 0 0 0); transform: translateX(2px); }
     }
   </style>
 </head>
 <body>
   <div id="app">
     <canvas id="heartCanvas"></canvas>
-    <div id="tapPrompt" class="glitch-text" data-text="НАЖМИ НА ЭКРАН">НАЖМИ НА ЭКРАН</div>
+
+    <div id="tapPrompt" class="glitch-stack">
+      <span class="glitch-layer glitch-cyan" aria-hidden="true">НАЖМИ НА ЭКРАН</span>
+      <span class="glitch-layer glitch-magenta" aria-hidden="true">НАЖМИ НА ЭКРАН</span>
+      <span class="glitch-layer glitch-main">НАЖМИ НА ЭКРАН</span>
+    </div>
+
     <div id="story-wrap">
       <div id="story"></div>
     </div>
-    <div id="greeting" class="glitch-text"
-         data-text="С НОВЫМ ГОДОМ!&#10;БУДЬ СЧАСТЛИВА&#10;И ПРОВЕДИ ЕГО&#10;ОЧЕНЬ ХОРОШО!">С НОВЫМ ГОДОМ!
-БУДЬ СЧАСТЛИВА
-И ПРОВЕДИ ЕГО
-ОЧЕНЬ ХОРОШО!</div>
+
+    <div id="greeting" class="glitch-stack">
+      <span class="glitch-layer glitch-cyan" aria-hidden="true">С НОВЫМ ГОДОМ!<br>БУДЬ СЧАСТЛИВА<br>И ПРОВЕДИ ЕГО<br>ОЧЕНЬ ХОРОШО!</span>
+      <span class="glitch-layer glitch-magenta" aria-hidden="true">С НОВЫМ ГОДОМ!<br>БУДЬ СЧАСТЛИВА<br>И ПРОВЕДИ ЕГО<br>ОЧЕНЬ ХОРОШО!</span>
+      <span class="glitch-layer glitch-main">С НОВЫМ ГОДОМ!<br>БУДЬ СЧАСТЛИВА<br>И ПРОВЕДИ ЕГО<br>ОЧЕНЬ ХОРОШО!</span>
+    </div>
   </div>
 
   <script>
@@ -321,7 +322,7 @@
     const BASE_SCALE = 1.0;
     let currentOffsetY = 0;
     let finalOffsetY = -50;
-    let heartThicknessScale = 0.31; // жирнее в финале
+    let heartThicknessScale = 0.31;
 
     // Глитч сердца
     let jitterX = 0, jitterY = 0;
