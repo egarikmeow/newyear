@@ -288,122 +288,35 @@
     let nextHeartGlitch = performance.now() + 800;
     let heartGlitchEnd = 0;
 
-    // ========== AUDIO (ОДИН ЗВУК, ОДИН ЗАПУСК) ==========
-    let audioCtx = null;
-    let soundBuffer = null;
-    let audioPreloadStarted = false;
-    let audioUnlocked = false;
-    let startSoundPlayed = false;
-    let pendingPlayOnLoad = false;
-
+    // ========== AUDIO (ПРОСТОЙ И НАДЁЖНЫЙ ЗАПУСК) ==========
     const htmlAudio = new Audio(SOUND_FILE);
     htmlAudio.preload = 'auto';
     htmlAudio.volume = SOUND_VOLUME;
 
-    function initAudioPreload() {
-      if (audioPreloadStarted) return;
-      audioPreloadStarted = true;
+    let soundSuccessfullyStarted = false;
 
-      // Прогрев AudioContext (лечит тишину на iOS)
-      try {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        audioCtx.resume().then(() => {
-          if (audioCtx.state === 'running') audioCtx.suspend();
-        }).catch(() => {});
-      } catch (e) {}
+    function tryPlaySound() {
+      if (soundSuccessfullyStarted) return;
 
-      // Загрузка буфера
-      if (audioCtx) {
-        fetch(SOUND_FILE)
-          .then(r => {
-            if (!r.ok) throw new Error('HTTP ' + r.status + ' — нет файла ' + SOUND_FILE);
-            return r.arrayBuffer();
-          })
-          .then(ab => audioCtx.decodeAudioData(ab))
-          .then(buf => {
-            soundBuffer = buf;
-            if (pendingPlayOnLoad && audioUnlocked) {
-              playStartSoundOnce();
-            }
-          })
-          .catch(e => console.warn('Ошибка загрузки звука:', e));
-      }
-    }
-
-    function playViaHtmlAudio() {
-      if (startSoundPlayed) return;
-      htmlAudio.currentTime = 0;
-      const p = htmlAudio.play();
-      if (p && p.then) {
-        p.then(() => {
-          startSoundPlayed = true;
-        }).catch(() => {});
-      } else {
-        startSoundPlayed = true;
-      }
-    }
-
-    function playStartSoundOnce() {
-      if (startSoundPlayed) return;
-
-      // 1. Пытаемся через Web Audio
-      if (audioCtx && audioCtx.state === 'running' && soundBuffer) {
-        startSoundPlayed = true;
-        pendingPlayOnLoad = false;
-        const source = audioCtx.createBufferSource();
-        source.buffer = soundBuffer;
-        const gain = audioCtx.createGain();
-        gain.gain.value = SOUND_VOLUME;
-        source.connect(gain).connect(audioCtx.destination);
-        source.start(0);
-        return;
-      }
-
-      // 2. Если буфер ещё не готов — пробуем HTML5 Audio прямо сейчас
-      if (audioCtx && audioCtx.state === 'running' && !soundBuffer) {
-        pendingPlayOnLoad = true;
-        playViaHtmlAudio();
-        return;
-      }
-
-      // 3. Fallback
-      if (audioUnlocked) {
-        playViaHtmlAudio();
-      } else {
-        pendingPlayOnLoad = true;
-      }
-    }
-
-    function unlockAudioAtTap() {
-      // iOS: режим playback игнорирует беззвучный переключатель
+      // iOS: игнорировать беззвучный режим (iOS 16.4+)
       if ('audioSession' in navigator) {
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
 
-      if (!audioCtx) initAudioPreload();
-
-      const afterResume = () => {
-        audioUnlocked = true;
-        playStartSoundOnce();
-      };
-
-      if (audioCtx) {
-        // Синхронная разблокировка внутри жеста
-        try {
-          const silent = audioCtx.createBuffer(1, 1, 22050);
-          const src = audioCtx.createBufferSource();
-          src.buffer = silent;
-          src.connect(audioCtx.destination);
-          src.start(0);
-        } catch (e) {}
-
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().then(afterResume).catch(afterResume);
+      try {
+        htmlAudio.currentTime = 0;
+        const p = htmlAudio.play();
+        if (p && p.then) {
+          p.then(() => {
+            soundSuccessfullyStarted = true;
+          }).catch((err) => {
+            console.warn('Ошибка запуска звука:', err);
+          });
         } else {
-          afterResume();
+          soundSuccessfullyStarted = true;
         }
-      } else {
-        afterResume();
+      } catch (e) {
+        console.warn('Ошибка запуска звука:', e);
       }
     }
 
@@ -526,7 +439,6 @@
       line.textContent = storyLines[storyIndex];
       storyEl.appendChild(line);
 
-      // Принудительный reflow + двойной rAF, чтобы transition точно сработал в WebView
       void line.offsetWidth;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -539,7 +451,6 @@
       if (storyIndex < storyLines.length) {
         setTimeout(showNextStoryLine, 3000);
       } else {
-        // После «Так что.. Смотри!» ждём 2 секунды и убираем все строки
         setTimeout(() => {
           storyEl.classList.add('hide');
           setTimeout(() => {
@@ -562,22 +473,30 @@
       }
     }, 600);
 
+    let fallbackAudioArmed = false;
+
     function handleStartTap() {
       if (phase !== 'intro') return;
+
+      // Запуск звука синхронно прямо в обработчике нажатия
+      tryPlaySound();
+
+      // На случай строгих iOS WebView: если pointerdown не считается жестом для звука,
+      // попробуем ещё раз на touchend / click (пока звук не запустился)
+      if (!soundSuccessfullyStarted && !fallbackAudioArmed) {
+        fallbackAudioArmed = true;
+        document.addEventListener('touchend', tryPlaySound, { passive: true, once: true });
+        document.addEventListener('click', tryPlaySound, { passive: true, once: true });
+      }
 
       app.removeEventListener('pointerdown', handleStartTap);
       app.removeEventListener('touchstart', handleStartTap);
       app.removeEventListener('click', handleStartTap);
 
-      // Разблокировка и единственный запуск звука в момент нажатия
-      unlockAudioAtTap();
-
-      // Плавно убираем стартовый текст
       tapPromptEl.classList.remove('show');
       tapPromptEl.classList.add('hide');
       clearInterval(introBurstTimer);
 
-      // Запускаем последовательность строк
       phase = 'story';
       storyIndex = 0;
       showNextStoryLine();
@@ -652,7 +571,6 @@
     }
 
     // ========== INIT ==========
-    initAudioPreload();
     resize();
     requestAnimationFrame(loop);
 

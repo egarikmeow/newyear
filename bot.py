@@ -1,7 +1,19 @@
 import os
 import logging
-from telegram import Update, InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
-from telegram.ext import Application, CommandHandler, InlineQueryHandler, ContextTypes
+from telegram import (
+    Update,
+    InlineQueryResultArticle,
+    InputTextMessageContent,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+    WebAppInfo,
+)
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    InlineQueryHandler,
+    ContextTypes,
+)
 
 try:
     from dotenv import load_dotenv
@@ -13,9 +25,16 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     level=logging.INFO
 )
+logger = logging.getLogger(__name__)
 
+# Токен из @BotFather
 BOT_TOKEN = os.getenv('BOT_TOKEN', '')
+
+# Прямая HTTPS-ссылка на GitHub Pages (открывается как WebApp в личке с ботом)
 WEB_APP_URL = os.getenv('WEB_APP_URL', 'https://egarikmeow.github.io/newyear/')
+
+# Ссылка вида https://t.me/HaNYForBot/app (если создашь Mini App через /newapp).
+# Если не задана, используется WEB_APP_URL.
 TELEGRAM_APP_LINK = os.getenv('TELEGRAM_APP_LINK', WEB_APP_URL)
 
 
@@ -35,10 +54,16 @@ async def heart_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton('❤️ Открыть сердечко', url=TELEGRAM_APP_LINK)]
     ])
-    await update.message.reply_text('❤️ С Новым годом!', reply_markup=keyboard)
+    await update.message.reply_text(
+        '❤️ С Новым годом!',
+        reply_markup=keyboard
+    )
 
 
 async def inline_query(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # Лог, чтобы видеть в консоли, приходит ли запрос
+    logger.info("INLINE QUERY received: %r", update.inline_query.query)
+
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton('❤️ Открыть сердечко', url=TELEGRAM_APP_LINK)]
     ])
@@ -54,6 +79,7 @@ async def inline_query(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=keyboard,
         )
     ]
+
     await update.inline_query.answer(results, cache_time=0)
 
 
@@ -62,12 +88,15 @@ def main():
         raise SystemExit('Укажите BOT_TOKEN в .env или переменных окружения')
 
     app = Application.builder().token(BOT_TOKEN).build()
+
     app.add_handler(CommandHandler('start', start))
     app.add_handler(CommandHandler('heart', heart_command))
     app.add_handler(InlineQueryHandler(inline_query))
 
-    logging.info('Бот запущен')
-    app.run_polling()
+    logger.info('Бот запущен, слушаю сообщения и inline_query...')
+
+    # Явно указываем, какие типы обновлений запрашивать у Telegram
+    app.run_polling(allowed_updates=['message', 'inline_query'])
 
 
 if __name__ == '__main__':
