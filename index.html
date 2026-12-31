@@ -42,7 +42,7 @@
       background: #000000;
     }
 
-    /* Общий стиль глитч-текста (для стартового экрана и поздравления) */
+    /* Глитч-текст для стартового экрана и поздравления */
     .glitch-text {
       position: absolute;
       left: 50%;
@@ -97,7 +97,7 @@
       clip-path: polygon(0 55%, 100% 55%, 100% 88%, 0 88%);
     }
 
-    /* Стартовый текст по центру */
+    /* Стартовый текст */
     #tapPrompt {
       top: 50%;
       transform: translate(-50%, -50%) scale(1);
@@ -115,7 +115,7 @@
       transform: translate(-50%, -58%) scale(0.94);
     }
 
-    /* История: строки, добавляемые по одной */
+    /* История: строки с осветлением */
     #story {
       position: absolute;
       left: 50%;
@@ -140,21 +140,31 @@
       line-height: 1.55;
       letter-spacing: 0.02em;
       text-align: center;
-      color: #ff1e42;
-      text-shadow: 0 0 8px rgba(255, 30, 66, 0.5);
+      color: #1a0005;
+      filter: brightness(0.25) blur(1px);
+      text-shadow: 0 0 0 rgba(255, 30, 66, 0);
       opacity: 0;
-      transform: translateY(10px);
-      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateY(8px);
+      transition:
+        opacity 0.5s ease,
+        color 0.5s ease,
+        filter 0.5s ease,
+        text-shadow 0.5s ease,
+        transform 0.5s ease;
       white-space: normal;
       max-width: 100%;
       word-break: break-word;
+      will-change: opacity, filter, transform;
     }
     .story-line.visible {
       opacity: 1;
+      color: #ff1e42;
+      filter: brightness(1.15) blur(0);
+      text-shadow: 0 0 10px rgba(255, 30, 66, 0.55);
       transform: translateY(0);
     }
 
-    /* Поздравление под сердцем */
+    /* Поздравление */
     #greeting {
       top: 64%;
       transform: translate(-50%, 12px) scale(0.92);
@@ -200,9 +210,8 @@
 
   <script>
     // ========== НАСТРОЙКИ ЗВУКА ==========
-    const SOUND_FILE = 'sound.wav'; // свой файл в корне репозитория
+    const SOUND_FILE = 'sound.wav'; // твой файл в корне репозитория
     const SOUND_VOLUME = 0.65;
-    const SOUND_INTERVAL = 0.18;    // повтор звука при рисовании
 
     // ========== TELEGRAM ==========
     const tg = window.Telegram?.WebApp;
@@ -279,14 +288,17 @@
     let nextHeartGlitch = performance.now() + 800;
     let heartGlitchEnd = 0;
 
-    // Аудио
+    // Аудио — строго один запуск
     let audioCtx = null;
     let soundBuffer = null;
+    let audioPreloadStarted = false;
     let audioUnlocked = false;
+    let startSoundPlayed = false;
     let pendingPlayOnLoad = false;
-    let drawSoundTimer = 0;
 
     function initAudioPreload() {
+      if (audioPreloadStarted) return;
+      audioPreloadStarted = true;
       try {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       } catch (e) {
@@ -301,19 +313,22 @@
         .then(buf => {
           soundBuffer = buf;
           if (pendingPlayOnLoad && audioUnlocked) {
-            pendingPlayOnLoad = false;
-            playSoundNow();
+            playStartSoundOnce();
           }
         })
         .catch(e => console.warn('Ошибка загрузки звука:', e));
     }
 
-    function playSoundNow() {
+    function playStartSoundOnce() {
+      if (startSoundPlayed) return;
       if (!audioCtx || audioCtx.state !== 'running') return;
       if (!soundBuffer) {
         pendingPlayOnLoad = true;
         return;
       }
+      startSoundPlayed = true;
+      pendingPlayOnLoad = false;
+
       const source = audioCtx.createBufferSource();
       source.buffer = soundBuffer;
       const gain = audioCtx.createGain();
@@ -326,7 +341,7 @@
       if (!audioCtx) initAudioPreload();
       if (!audioCtx) return;
 
-      // Разблокировка внутри жеста
+      // Разблокировка внутри жеста (iOS / Android WebView)
       try {
         const silent = audioCtx.createBuffer(1, 1, 22050);
         const src = audioCtx.createBufferSource();
@@ -337,7 +352,7 @@
 
       const afterResume = () => {
         audioUnlocked = true;
-        playSoundNow(); // звук в момент нажатия
+        playStartSoundOnce();
       };
 
       if (audioCtx.state === 'suspended') {
@@ -467,21 +482,25 @@
       line.textContent = storyLines[storyIndex];
       storyEl.appendChild(line);
 
-      // Запуск плавного появления
-      requestAnimationFrame(() => line.classList.add('visible'));
+      // Принудительный reflow + двойной rAF для гарантированного запуска transition в WebView
+      void line.offsetWidth;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          line.classList.add('visible');
+        });
+      });
 
       storyIndex++;
 
       if (storyIndex < storyLines.length) {
         setTimeout(showNextStoryLine, 3000);
       } else {
-        // После "Смотри!" ждём 2 секунды и убираем все строки
         setTimeout(() => {
           storyEl.classList.add('hide');
           setTimeout(() => {
             storyEl.style.display = 'none';
             startScene();
-          }, 500); // длительность fade-out
+          }, 500);
         }, 2000);
       }
     }
@@ -489,7 +508,6 @@
     function startScene() {
       phase = 'drawing';
       drawProgress = 0;
-      drawSoundTimer = 0;
     }
 
     // ========== TAP START ==========
@@ -506,7 +524,7 @@
       app.removeEventListener('touchstart', handleStartTap);
       app.removeEventListener('click', handleStartTap);
 
-      // 1. Разблокировка и звук в момент нажатия
+      // 1. Разблокировка и единственный запуск звука в момент нажатия
       unlockAudioAtTap();
 
       // 2. Плавно убираем стартовый текст
@@ -529,7 +547,7 @@
 
       ctx.clearRect(0, 0, W, H);
 
-      // На стартовом экране и во время текстов — только чёрный фон
+      // Стартовый экран и история — только чёрный фон
       if (phase === 'intro' || phase === 'story') {
         requestAnimationFrame(loop);
         return;
@@ -554,15 +572,6 @@
 
       if (phase === 'drawing') {
         drawProgress += dt / 2.5;
-
-        // Звук сопровождает рисование
-        if (audioUnlocked) {
-          drawSoundTimer -= dt;
-          if (drawSoundTimer <= 0) {
-            playSoundNow();
-            drawSoundTimer = SOUND_INTERVAL;
-          }
-        }
 
         currentOffsetY = 0;
         drawHeartOutline(Math.min(drawProgress, 1), BASE_SCALE, currentOffsetY);
