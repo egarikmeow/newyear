@@ -42,16 +42,17 @@
       background: #000000;
     }
 
-    /* Глитч-текст */
+    /* Глитч-текст (теперь с поддержкой переноса строк) */
     .glitch-text {
       position: absolute;
       left: 50%;
       font-family: 'Press Start 2P', 'Courier New', monospace;
       font-weight: 400;
-      line-height: 1.25;
-      letter-spacing: 0.04em;
+      line-height: 1.45;
+      letter-spacing: 0.03em;
       text-transform: uppercase;
-      white-space: nowrap;
+      white-space: normal;
+      word-break: break-word;
       text-align: center;
       color: #ff1e42;
       text-shadow: 0 0 10px rgba(255, 30, 66, 0.55);
@@ -68,6 +69,10 @@
       height: 100%;
       pointer-events: none;
       text-transform: uppercase;
+      white-space: normal;
+      word-break: break-word;
+      text-align: center;
+      line-height: inherit;
     }
     .glitch-text::before {
       color: #00f0ff;
@@ -100,6 +105,7 @@
     /* Стартовый экран */
     #tapPrompt {
       top: 50%;
+      width: 90%;
       transform: translate(-50%, -50%) scale(1);
       opacity: 0;
       font-size: clamp(11px, 3.4vw, 17px);
@@ -141,7 +147,7 @@
     }
     .story-line {
       font-family: 'Press Start 2P', 'Courier New', monospace;
-      font-size: clamp(11px, 3.2vw, 16px); /* чуть больше */
+      font-size: clamp(11px, 3.2vw, 16px);
       line-height: 1.5;
       letter-spacing: 0.02em;
       text-align: center;
@@ -169,12 +175,15 @@
       transform: translateY(0);
     }
 
-    /* Поздравление — ускоренное появление */
+    /* Поздравление — аккуратно в несколько строк по центру */
     #greeting {
-      top: 67%;
+      top: 64%;
+      width: 90%;
+      max-width: 380px;
+      font-size: clamp(9px, 2.7vw, 14px);
+      line-height: 1.6;
       transform: translate(-50%, 12px) scale(0.92);
       opacity: 0;
-      font-size: clamp(12px, 3.6vw, 19px);
       transition: opacity 0.15s ease, transform 0.20s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 10;
     }
@@ -197,11 +206,11 @@
       100% { clip-path: polygon(0 62%, 100% 62%, 100% 100%, 0 100%); transform: translate(2px, 1px); }
     }
     @keyframes glitchSkew {
-      0%   { transform: translate(-50%, -50%) skewX(0deg); }
-      25%  { transform: translate(calc(-50% - 3px), -50%) skewX(-6deg); }
-      50%  { transform: translate(calc(-50% + 3px), -50%) skewX(5deg); }
-      75%  { transform: translate(calc(-50% - 2px), -51%) skewX(-3deg); }
-      100% { transform: translate(-50%, -50%) skewX(0deg); }
+      0%   { transform: translate(-50%, 0) skewX(0deg); }
+      25%  { transform: translate(calc(-50% - 3px), 0) skewX(-6deg); }
+      50%  { transform: translate(calc(-50% + 3px), 0) skewX(5deg); }
+      75%  { transform: translate(calc(-50% - 2px), -1px) skewX(-3deg); }
+      100% { transform: translate(-50%, 0) skewX(0deg); }
     }
   </style>
 </head>
@@ -479,7 +488,6 @@
       if (storyIndex < storyLines.length) {
         setTimeout(showNextStoryLine, 3000);
       } else {
-        // Сокращено с 2000 до 1000 мс
         setTimeout(() => {
           storyWrapEl.classList.add('hide');
           setTimeout(() => {
@@ -533,7 +541,7 @@
     let lastTime = performance.now();
 
     function loop(now) {
-      const dt = Math.min((now - lastTime) / 1300, 0.05);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
       ctx.clearRect(0, 0, W, H);
@@ -563,7 +571,6 @@
       }
 
       if (phase === 'drawing') {
-        // Ускорено с 2.5 до 2.3 сек
         drawProgress += dt / 2.3;
         currentOffsetY = 0;
         drawHeartOutline(Math.min(drawProgress, 1), BASE_SCALE, currentOffsetY);
