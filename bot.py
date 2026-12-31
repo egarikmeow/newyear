@@ -40,7 +40,7 @@ TELEGRAM_APP_LINK = os.getenv('TELEGRAM_APP_LINK', WEB_APP_URL)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton('❤️ Открыть сердечко', web_app=WebAppInfo(url=WEB_APP_URL))]
+        [InlineKeyboardButton('тык сюда!!', web_app=WebAppInfo(url=WEB_APP_URL))]
     ])
     await update.message.reply_text(
         'Привет! Нажмите кнопку ниже или напишите в любом чате:\n'
@@ -52,10 +52,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def heart_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton('❤️ Открыть сердечко', url=TELEGRAM_APP_LINK)]
+        [InlineKeyboardButton('тык сюда!!', url=TELEGRAM_APP_LINK)]
     ])
     await update.message.reply_text(
-        '❤️ С Новым годом!',
+        'привет! нажми ниже ❤️',
         reply_markup=keyboard
     )
 
@@ -65,16 +65,16 @@ async def inline_query(update: Update, context: ContextTypes.DEFAULT_TYPE):
     logger.info("INLINE QUERY received: %r", update.inline_query.query)
 
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton('❤️ Открыть сердечко', url=TELEGRAM_APP_LINK)]
+        [InlineKeyboardButton('тык сюда!!', url=TELEGRAM_APP_LINK)]
     ])
 
     results = [
         InlineQueryResultArticle(
             id='heart_new_year',
-            title='❤️ Сердце — С Новым годом!',
-            description='Нажмите, чтобы отправить ссылку на мини-апп',
+            title='новый год ❤️',
+            description='нажми для мини-аппа',
             input_message_content=InputTextMessageContent(
-                '❤️ С Новым годом! Откройте анимацию сердца:\n' + TELEGRAM_APP_LINK
+                'привет! нажми ниже ❤️\n' + TELEGRAM_APP_LINK
             ),
             reply_markup=keyboard,
         )
