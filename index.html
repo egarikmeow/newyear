@@ -42,7 +42,7 @@
       background: #000000;
     }
 
-    /* Чистый текст с лёгким покачиванием */
+    /* Чистый текст с покачиванием */
     .glitch-text {
       position: absolute;
       left: 50%;
@@ -73,7 +73,7 @@
     }
     #tapPrompt.show {
       opacity: 1;
-      animation: textSwayCenter 3.2s ease-in-out infinite;
+      animation: textSwayCenter 3s ease-in-out infinite;
     }
     #tapPrompt.hide {
       opacity: 0;
@@ -149,17 +149,22 @@
     #greeting.show {
       opacity: 1;
       transform: translate(-50%, 0) scale(1);
-      animation: textSwayBottom 3.4s ease-in-out infinite;
+      animation: textSwayBottom 3.2s ease-in-out infinite;
     }
 
+    /* Заметное, но плавное покачивание */
     @keyframes textSwayCenter {
-      0%, 100% { transform: translate(-50%, -50%) rotate(-0.5deg); }
-      50% { transform: translate(-50%, calc(-50% - 3px)) rotate(0.5deg); }
+      0%, 100% { transform: translate(-50%, -50%) rotate(-1.8deg) scale(1); }
+      25%      { transform: translate(calc(-50% - 3px), calc(-50% - 3px)) rotate(0deg) scale(1.03); }
+      50%      { transform: translate(-50%, calc(-50% - 6px)) rotate(1.8deg) scale(1.05); }
+      75%      { transform: translate(calc(-50% + 3px), calc(-50% - 3px)) rotate(0deg) scale(1.03); }
     }
 
     @keyframes textSwayBottom {
-      0%, 100% { transform: translate(-50%, 0) scale(1) rotate(-0.35deg); }
-      50% { transform: translate(-50%, -2.5px) scale(1) rotate(0.35deg); }
+      0%, 100% { transform: translate(-50%, 0) scale(1) rotate(-1.4deg); }
+      25%      { transform: translate(calc(-50% - 2px), -3px) scale(1.02) rotate(0deg); }
+      50%      { transform: translate(-50%, -6px) scale(1.04) rotate(1.4deg); }
+      75%      { transform: translate(calc(-50% + 2px), -3px) scale(1.02) rotate(0deg); }
     }
   </style>
 </head>
@@ -181,7 +186,7 @@
 
   <script>
     // ========== НАСТРОЙКИ ЗВУКА ==========
-    const SOUND_FILE = 'sound.wav';
+    const SOUND_FILE = 'sound.wav'; // лучше .mp3/.ogg для быстрой загрузки на мобильных
     const SOUND_VOLUME = 0.65;
 
     // ========== TELEGRAM ==========
@@ -264,31 +269,101 @@
     let nextHeartGlitch = performance.now() + 800;
     let heartGlitchEnd = 0;
 
-    // ========== AUDIO ==========
+    // ========== AUDIO (ПРЕДЗАГРУЗКА И МГНОВЕННЫЙ СТАРТ) ==========
     const htmlAudio = new Audio(SOUND_FILE);
     htmlAudio.preload = 'auto';
     htmlAudio.volume = SOUND_VOLUME;
 
-    let soundSuccessfullyStarted = false;
+    let audioCtx = null;
+    let soundBuffer = null;
+    let audioPlayed = false;
+    let pendingWebAudioPlay = false;
+
+    function initAudioPreload() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        audioCtx = new AudioCtx();
+
+        // Предзагружаем и декодируем звук в память, чтобы на тапе не было задержки
+        fetch(SOUND_FILE)
+          .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer();
+          })
+          .then(ab => new Promise((resolve, reject) => {
+            audioCtx.decodeAudioData(ab, resolve, reject);
+          }))
+          .then(buf => {
+            soundBuffer = buf;
+            if (pendingWebAudioPlay && !audioPlayed) {
+              pendingWebAudioPlay = false;
+              tryPlaySound();
+            }
+          })
+          .catch(err => console.warn('Audio preload error:', err));
+      } catch (e) {
+        console.warn('AudioContext init error:', e);
+      }
+    }
+
+    function playBufferInstant() {
+      if (audioPlayed || !audioCtx || !soundBuffer) return;
+      if (audioCtx.state !== 'running') return;
+
+      audioPlayed = true;
+      const source = audioCtx.createBufferSource();
+      source.buffer = soundBuffer;
+      const gain = audioCtx.createGain();
+      gain.gain.value = SOUND_VOLUME;
+      source.connect(gain).connect(audioCtx.destination);
+      source.start(0);
+    }
 
     function tryPlaySound() {
-      if (soundSuccessfullyStarted) return;
+      if (audioPlayed) return;
 
+      // iOS: игнорировать беззвучный переключатель
       if ('audioSession' in navigator) {
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
 
+      // 1. Мгновенный запуск через уже декодированный Web Audio буфер
+      if (audioCtx && soundBuffer) {
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(() => {
+            playBufferInstant();
+          }).catch(() => {});
+        } else {
+          playBufferInstant();
+        }
+        return;
+      }
+
+      // 2. Если буфер ещё не готов — ставим в очередь и пробуем разблокировать контекст
+      if (audioCtx) {
+        pendingWebAudioPlay = true;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      // 3. Fallback на HTML5 Audio
       try {
         htmlAudio.currentTime = 0;
         const p = htmlAudio.play();
         if (p && p.then) {
           p.then(() => {
-            soundSuccessfullyStarted = true;
+            if (!soundBuffer) {
+              audioPlayed = true;
+              pendingWebAudioPlay = false;
+            }
           }).catch((err) => {
             console.warn('Ошибка запуска звука:', err);
           });
         } else {
-          soundSuccessfullyStarted = true;
+          audioPlayed = true;
         }
       } catch (e) {
         console.warn('Ошибка запуска звука:', e);
@@ -461,7 +536,7 @@
 
       tryPlaySound();
 
-      if (!soundSuccessfullyStarted && !fallbackAudioArmed) {
+      if (!audioPlayed && !fallbackAudioArmed) {
         fallbackAudioArmed = true;
         document.addEventListener('touchend', tryPlaySound, { passive: true, once: true });
         document.addEventListener('click', tryPlaySound, { passive: true, once: true });
@@ -566,6 +641,7 @@
     }
 
     // ========== INIT ==========
+    initAudioPreload();
     resize();
     requestAnimationFrame(loop);
 
