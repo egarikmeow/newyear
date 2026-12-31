@@ -42,67 +42,30 @@
       background: #000000;
     }
 
-    /* ===== МОБИЛЬНО-СОВМЕСТИМЫЙ ГЛИТЧ-СТЕК ===== */
-    .glitch-stack {
+    /* Лёгкий и читаемый глитч-текст (без обрезки слоёв) */
+    .glitch-text {
       position: absolute;
       left: 50%;
-      display: grid;
-      place-items: center;
       font-family: 'Press Start 2P', 'Courier New', monospace;
       font-weight: 400;
       line-height: 1.55;
       letter-spacing: 0.02em;
       text-transform: uppercase;
+      white-space: pre-line;
+      word-break: break-word;
+      overflow-wrap: break-word;
       text-align: center;
+      color: #ff1e42;
+      text-shadow:
+        -1.4px 0 rgba(0, 240, 255, 0.75),
+         1.4px 0 rgba(255, 0, 85, 0.75),
+         0 0 10px rgba(255, 30, 66, 0.45);
       pointer-events: none;
       z-index: 10;
+      animation: subtleGlitch 3.4s infinite steps(1, end);
     }
-    .glitch-layer {
-      grid-area: 1 / 1;
-      display: block;
-      width: 100%;
-      white-space: nowrap;
-      text-align: center;
-      pointer-events: none;
-    }
-    .glitch-main {
-      position: relative;
-      z-index: 3;
-      color: #ff1e42;
-      text-shadow: 0 0 6px rgba(255, 30, 66, 0.35);
-    }
-    .glitch-cyan {
-      position: relative;
-      z-index: 1;
-      color: #00f0ff;
-      opacity: 0.78;
-      text-shadow: none;
-      transform: translateX(-1.5px);
-      clip-path: inset(0 0 64% 0);
-      -webkit-clip-path: inset(0 0 64% 0);
-      animation: glitchSliceCyan 2.8s infinite steps(1, end);
-    }
-    .glitch-magenta {
-      position: relative;
-      z-index: 2;
-      color: #ff0055;
-      opacity: 0.78;
-      text-shadow: none;
-      transform: translateX(1.5px);
-      clip-path: inset(64% 0 0 0);
-      -webkit-clip-path: inset(64% 0 0 0);
-      animation: glitchSliceMagenta 2.3s infinite steps(1, end);
-    }
-
-    /* Вспышка глитча по всем строкам (краткая, читаемая) */
-    .glitch-stack.burst .glitch-main {
-      animation: mainJitter 0.14s steps(2, end) 2;
-    }
-    .glitch-stack.burst .glitch-cyan {
-      animation: burstCyan 0.28s steps(2, end) 1;
-    }
-    .glitch-stack.burst .glitch-magenta {
-      animation: burstMagenta 0.28s steps(2, end) 1;
+    .glitch-text.burst {
+      animation: burstGlitch 0.18s steps(2, end) 2;
     }
 
     /* Стартовый экран */
@@ -178,7 +141,7 @@
       transform: translateY(0);
     }
 
-    /* Финальное поздравление — крупное, ниже сердца, в 4 строки */
+    /* Поздравление — крупное, под сердцем, в 4 строки */
     #greeting {
       top: 68%;
       width: 92%;
@@ -195,36 +158,53 @@
       transform: translate(-50%, 0) scale(1);
     }
 
-    /* Плавное чередование полос глитча по всем строкам */
-    @keyframes glitchSliceCyan {
-      0%, 20%, 100% { clip-path: inset(0 0 64% 0); -webkit-clip-path: inset(0 0 64% 0); transform: translateX(-1.5px); }
-      21%, 45%      { clip-path: inset(32% 0 32% 0); -webkit-clip-path: inset(32% 0 32% 0); transform: translateX(-1.5px); }
-      46%, 74%      { clip-path: inset(64% 0 0 0); -webkit-clip-path: inset(64% 0 0 0); transform: translateX(-1.5px); }
-      75%, 95%      { clip-path: inset(18% 0 42% 0); -webkit-clip-path: inset(18% 0 42% 0); transform: translateX(-2px); }
-    }
-    @keyframes glitchSliceMagenta {
-      0%, 18%, 100% { clip-path: inset(62% 0 0 0); -webkit-clip-path: inset(62% 0 0 0); transform: translateX(1.5px); }
-      19%, 44%      { clip-path: inset(28% 0 36% 0); -webkit-clip-path: inset(28% 0 36% 0); transform: translateX(1.5px); }
-      45%, 72%      { clip-path: inset(0 0 66% 0); -webkit-clip-path: inset(0 0 66% 0); transform: translateX(1.5px); }
-      73%, 94%      { clip-path: inset(45% 0 20% 0); -webkit-clip-path: inset(45% 0 20% 0); transform: translateX(2px); }
+    @keyframes subtleGlitch {
+      0%, 86%, 100% {
+        text-shadow:
+          -1.4px 0 rgba(0, 240, 255, 0.75),
+           1.4px 0 rgba(255, 0, 85, 0.75),
+           0 0 10px rgba(255, 30, 66, 0.45);
+        transform: translate(-50%, 0);
+      }
+      87% {
+        text-shadow:
+          -3px 0 rgba(0, 240, 255, 0.9),
+           3px 0 rgba(255, 0, 85, 0.9),
+           0 0 12px rgba(255, 30, 66, 0.6);
+        transform: translate(calc(-50% - 2px), 0) skewX(-2deg);
+      }
+      89% {
+        text-shadow:
+           2px 0 rgba(0, 240, 255, 0.85),
+          -2px 0 rgba(255, 0, 85, 0.85),
+           0 0 10px rgba(255, 30, 66, 0.5);
+        transform: translate(calc(-50% + 2px), 0);
+      }
+      91% {
+        text-shadow:
+          -1.4px 0 rgba(0, 240, 255, 0.75),
+           1.4px 0 rgba(255, 0, 85, 0.75),
+           0 0 10px rgba(255, 30, 66, 0.45);
+        transform: translate(-50%, 0);
+      }
     }
 
-    @keyframes mainJitter {
-      0%   { transform: translateX(0); }
-      25%  { transform: translateX(-1px); }
-      50%  { transform: translateX(1px); }
-      75%  { transform: translateX(-1px); }
-      100% { transform: translateX(0); }
-    }
-    @keyframes burstCyan {
-      0%   { clip-path: inset(0 0 50% 0); -webkit-clip-path: inset(0 0 50% 0); transform: translateX(-3.5px); }
-      50%  { clip-path: inset(50% 0 0 0); -webkit-clip-path: inset(50% 0 0 0); transform: translateX(-3px); }
-      100% { clip-path: inset(0 0 0 0); -webkit-clip-path: inset(0 0 0 0); transform: translateX(-2px); }
-    }
-    @keyframes burstMagenta {
-      0%   { clip-path: inset(50% 0 0 0); -webkit-clip-path: inset(50% 0 0 0); transform: translateX(3.5px); }
-      50%  { clip-path: inset(0 0 50% 0); -webkit-clip-path: inset(0 0 50% 0); transform: translateX(3px); }
-      100% { clip-path: inset(0 0 0 0); -webkit-clip-path: inset(0 0 0 0); transform: translateX(2px); }
+    @keyframes burstGlitch {
+      0% {
+        transform: translate(calc(-50% - 3px), 0) skewX(-5deg);
+        text-shadow:
+          -4px 0 rgba(0, 240, 255, 0.95),
+           4px 0 rgba(255, 0, 85, 0.95);
+      }
+      50% {
+        transform: translate(calc(-50% + 3px), 1px) skewX(4deg);
+        text-shadow:
+           3.5px 0 rgba(0, 240, 255, 0.9),
+          -3.5px 0 rgba(255, 0, 85, 0.9);
+      }
+      100% {
+        transform: translate(-50%, 0);
+      }
     }
   </style>
 </head>
@@ -232,21 +212,16 @@
   <div id="app">
     <canvas id="heartCanvas"></canvas>
 
-    <div id="tapPrompt" class="glitch-stack">
-      <span class="glitch-layer glitch-cyan" aria-hidden="true">НАЖМИ НА ЭКРАН</span>
-      <span class="glitch-layer glitch-magenta" aria-hidden="true">НАЖМИ НА ЭКРАН</span>
-      <span class="glitch-layer glitch-main">НАЖМИ НА ЭКРАН</span>
-    </div>
+    <div id="tapPrompt" class="glitch-text">НАЖМИ НА ЭКРАН</div>
 
     <div id="story-wrap">
       <div id="story"></div>
     </div>
 
-    <div id="greeting" class="glitch-stack">
-      <span class="glitch-layer glitch-cyan" aria-hidden="true">С НОВЫМ ГОДОМ!<br>БУДЬ СЧАСТЛИВА<br>И ПРОВЕДИ ЕГО<br>ОЧЕНЬ ХОРОШО!</span>
-      <span class="glitch-layer glitch-magenta" aria-hidden="true">С НОВЫМ ГОДОМ!<br>БУДЬ СЧАСТЛИВА<br>И ПРОВЕДИ ЕГО<br>ОЧЕНЬ ХОРОШО!</span>
-      <span class="glitch-layer glitch-main">С НОВЫМ ГОДОМ!<br>БУДЬ СЧАСТЛИВА<br>И ПРОВЕДИ ЕГО<br>ОЧЕНЬ ХОРОШО!</span>
-    </div>
+    <div id="greeting" class="glitch-text">С НОВЫМ ГОДОМ!
+БУДЬ СЧАСТЛИВА
+И ПРОВЕДИ ЕГО
+ОЧЕНЬ ХОРОШО!</div>
   </div>
 
   <script>
@@ -323,6 +298,9 @@
     let currentOffsetY = 0;
     let finalOffsetY = -50;
     let heartThicknessScale = 0.31;
+
+    // Сердцебиение в финале
+    let beatTime = 0;
 
     // Глитч сердца
     let jitterX = 0, jitterY = 0;
@@ -467,8 +445,8 @@
     // ========== STORY ==========
     const storyLines = [
       'Привет!',
-      'Надеюсь, у тебя всё хорошо',
-      'Уже новый год',
+      'Надеюсь у тебя всё хорошо',
+      'Сегодня новый год',
       'Так что.. Смотри!'
     ];
     let storyIndex = 0;
@@ -625,12 +603,27 @@
           phase = 'final';
           currentOffsetY = finalOffsetY;
           heartThicknessScale = 0.38;
+          beatTime = 0;
           greetingEl.classList.add('show');
           nextBurst = now + 600;
         }
       } else if (phase === 'final') {
-        heartThicknessScale = 0.38;
-        drawHeartOutline(1, BASE_SCALE, finalOffsetY);
+        // Плавное двойное сердцебиение
+        beatTime += dt;
+        const BEAT_PERIOD = 0.95;
+        const bt = beatTime % BEAT_PERIOD;
+
+        let pulse = 0;
+        if (bt < 0.36) {
+          const lub = Math.exp(-Math.pow((bt - 0.05) / 0.045, 2));
+          const dub = Math.exp(-Math.pow((bt - 0.21) / 0.05, 2));
+          pulse = lub * 1.0 + dub * 0.65;
+        }
+
+        const beatScale = BASE_SCALE * (1 + pulse * 0.05);
+        heartThicknessScale = 0.38 * (1 + pulse * 0.07);
+
+        drawHeartOutline(1, beatScale, finalOffsetY);
 
         if (greetingEl.classList.contains('show')) {
           triggerGlitchBurst(greetingEl, now);
