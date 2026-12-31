@@ -3,6 +3,7 @@ import logging
 from telegram import (
     Update,
     InlineQueryResultArticle,
+    InlineQueryResultsButton,
     InputTextMessageContent,
     InlineKeyboardMarkup,
     InlineKeyboardButton,
@@ -30,12 +31,13 @@ logger = logging.getLogger(__name__)
 # Токен из @BotFather
 BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 
-# Прямая HTTPS-ссылка на GitHub Pages (открывается как WebApp в личке с ботом)
+# Прямая HTTPS-ссылка на GitHub Pages (нужна для WebAppInfo)
 WEB_APP_URL = os.getenv('WEB_APP_URL', 'https://egarikmeow.github.io/newyear/')
 
-# Ссылка вида https://t.me/HaNYForBot/app (если создашь Mini App через /newapp).
-# Если не задана, используется WEB_APP_URL.
-TELEGRAM_APP_LINK = os.getenv('TELEGRAM_APP_LINK', WEB_APP_URL)
+# Прямая ссылка на Mini App из @BotFather (/newapp).
+# Именно она заставляет Telegram открыть мини-апп во встроенном окне, а не в браузере.
+# Если короткое имя при создании было другим (не "app") — замените суффикс.
+MINI_APP_LINK = os.getenv('MINI_APP_LINK', 'https://t.me/HaNYForBot/egarikny')
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -52,7 +54,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def heart_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton('тык сюда!!', url=TELEGRAM_APP_LINK)]
+        [InlineKeyboardButton('тык сюда!!', url=MINI_APP_LINK)]
     ])
     await update.message.reply_text(
         'привет! нажми ниже ❤️',
@@ -61,11 +63,10 @@ async def heart_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def inline_query(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    # Лог, чтобы видеть в консоли, приходит ли запрос
     logger.info("INLINE QUERY received: %r", update.inline_query.query)
 
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton('тык сюда!!', url=TELEGRAM_APP_LINK)]
+        [InlineKeyboardButton('тык сюда!!', url=MINI_APP_LINK)]
     ])
 
     results = [
@@ -74,13 +75,21 @@ async def inline_query(update: Update, context: ContextTypes.DEFAULT_TYPE):
             title='новый год ❤️',
             description='нажми для мини-аппа',
             input_message_content=InputTextMessageContent(
-                'привет! нажми ниже ❤️\n' + TELEGRAM_APP_LINK
+                'привет! нажми ниже ❤️'
             ),
             reply_markup=keyboard,
         )
     ]
 
-    await update.inline_query.answer(results, cache_time=0)
+    # Кнопка над списком результатов, чтобы можно было открыть мини-апп сразу
+    await update.inline_query.answer(
+        results,
+        cache_time=0,
+        button=InlineQueryResultsButton(
+            text='Открыть мини-апп ❤️',
+            web_app=WebAppInfo(url=WEB_APP_URL),
+        ),
+    )
 
 
 def main():
@@ -94,8 +103,6 @@ def main():
     app.add_handler(InlineQueryHandler(inline_query))
 
     logger.info('Бот запущен, слушаю сообщения и inline_query...')
-
-    # Явно указываем, какие типы обновлений запрашивать у Telegram
     app.run_polling(allowed_updates=['message', 'inline_query'])
 
 

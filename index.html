@@ -115,29 +115,34 @@
       transform: translate(-50%, -58%) scale(0.94);
     }
 
-    /* История */
-    #story {
+    /* Обёртка истории: центрируется по экрану и плавно убирается */
+    #story-wrap {
       position: absolute;
       left: 50%;
-      top: 34%;
-      transform: translateX(-50%);
-      width: 90%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 92%;
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: clamp(10px, 2.4vw, 18px);
+      justify-content: center;
       pointer-events: none;
       z-index: 20;
       transition: opacity 0.5s ease, transform 0.5s ease;
     }
-    #story.hide {
+    #story-wrap.hide {
       opacity: 0;
-      transform: translateX(-50%) translateY(-14px);
+      transform: translate(-50%, -58%);
+    }
+    #story {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(12px, 2.8vw, 20px);
     }
     .story-line {
       font-family: 'Press Start 2P', 'Courier New', monospace;
-      font-size: clamp(8px, 2.4vw, 13px);
-      line-height: 1.55;
+      font-size: clamp(10px, 3vw, 15px);
+      line-height: 1.5;
       letter-spacing: 0.02em;
       text-align: center;
       color: #1a0005;
@@ -204,13 +209,15 @@
   <div id="app">
     <canvas id="heartCanvas"></canvas>
     <div id="tapPrompt" class="glitch-text" data-text="НАЖМИ НА ЭКРАН">НАЖМИ НА ЭКРАН</div>
-    <div id="story"></div>
+    <div id="story-wrap">
+      <div id="story"></div>
+    </div>
     <div id="greeting" class="glitch-text" data-text="С НОВЫМ ГОДОМ">С НОВЫМ ГОДОМ</div>
   </div>
 
   <script>
     // ========== НАСТРОЙКИ ЗВУКА ==========
-    const SOUND_FILE = 'sound.wav'; // имя файла в корне репозитория
+    const SOUND_FILE = 'sound.wav';
     const SOUND_VOLUME = 0.65;
 
     // ========== TELEGRAM ==========
@@ -227,6 +234,7 @@
     const canvas = document.getElementById('heartCanvas');
     const ctx = canvas.getContext('2d');
     const tapPromptEl = document.getElementById('tapPrompt');
+    const storyWrapEl = document.getElementById('story-wrap');
     const storyEl = document.getElementById('story');
     const greetingEl = document.getElementById('greeting');
 
@@ -275,6 +283,7 @@
     let drawProgress = 0;
     let waitStart = 0;
     let transitionStart = 0;
+    let particlesFade = 0; // 0..1 за 0.5 сек при старте сцены
 
     const HEART_DIVIDER = 55;
     const BASE_SCALE = 1.0;
@@ -288,7 +297,7 @@
     let nextHeartGlitch = performance.now() + 800;
     let heartGlitchEnd = 0;
 
-    // ========== AUDIO (ПРОСТОЙ И НАДЁЖНЫЙ ЗАПУСК) ==========
+    // ========== AUDIO ==========
     const htmlAudio = new Audio(SOUND_FILE);
     htmlAudio.preload = 'auto';
     htmlAudio.volume = SOUND_VOLUME;
@@ -298,7 +307,6 @@
     function tryPlaySound() {
       if (soundSuccessfullyStarted) return;
 
-      // iOS: игнорировать беззвучный режим (iOS 16.4+)
       if ('audioSession' in navigator) {
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
@@ -361,7 +369,7 @@
         if (p.y > H + 25) particles[i] = createParticle(false);
 
         ctx.save();
-        ctx.globalAlpha = p.opacity;
+        ctx.globalAlpha = p.opacity * particlesFade;
         drawSmallHeart(p.x, p.y, p.size, p.color);
         ctx.restore();
       }
@@ -434,11 +442,35 @@
     function showNextStoryLine() {
       if (storyIndex >= storyLines.length) return;
 
+      // Запоминаем позицию верхней строки до добавления новой
+      const prevTop = storyEl.firstElementChild
+        ? storyEl.firstElementChild.getBoundingClientRect().top
+        : null;
+
       const line = document.createElement('div');
       line.className = 'story-line';
       line.textContent = storyLines[storyIndex];
       storyEl.appendChild(line);
 
+      const newTop = storyEl.firstElementChild
+        ? storyEl.firstElementChild.getBoundingClientRect().top
+        : null;
+
+      // FLIP-анимация: блок плавно сдвигается вверх на появившуюся высоту
+      if (prevTop !== null && newTop !== null) {
+        const dy = prevTop - newTop;
+        if (Math.abs(dy) > 0.5) {
+          storyEl.style.transition = 'none';
+          storyEl.style.transform = `translateY(${dy}px)`;
+
+          void storyEl.offsetWidth;
+
+          storyEl.style.transition = 'transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
+          storyEl.style.transform = 'translateY(0)';
+        }
+      }
+
+      // Плавное осветление самой новой строки
       void line.offsetWidth;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -452,9 +484,9 @@
         setTimeout(showNextStoryLine, 3000);
       } else {
         setTimeout(() => {
-          storyEl.classList.add('hide');
+          storyWrapEl.classList.add('hide');
           setTimeout(() => {
-            storyEl.style.display = 'none';
+            storyWrapEl.style.display = 'none';
             startScene();
           }, 500);
         }, 2000);
@@ -464,6 +496,7 @@
     function startScene() {
       phase = 'drawing';
       drawProgress = 0;
+      particlesFade = 0; // сердечки на фоне появляются с осветлением за 0.5 сек
     }
 
     // ========== TAP START ==========
@@ -478,11 +511,8 @@
     function handleStartTap() {
       if (phase !== 'intro') return;
 
-      // Запуск звука синхронно прямо в обработчике нажатия
       tryPlaySound();
 
-      // На случай строгих iOS WebView: если pointerdown не считается жестом для звука,
-      // попробуем ещё раз на touchend / click (пока звук не запустился)
       if (!soundSuccessfullyStarted && !fallbackAudioArmed) {
         fallbackAudioArmed = true;
         document.addEventListener('touchend', tryPlaySound, { passive: true, once: true });
@@ -514,6 +544,11 @@
       if (phase === 'intro' || phase === 'story') {
         requestAnimationFrame(loop);
         return;
+      }
+
+      // Плавное появление фоновых сердечек за 0.5 сек
+      if (particlesFade < 1) {
+        particlesFade = Math.min(1, particlesFade + dt / 0.5);
       }
 
       drawParticles(dt);
