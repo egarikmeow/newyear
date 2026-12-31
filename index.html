@@ -486,7 +486,7 @@
             storyWrapEl.style.display = 'none';
             startScene();
           }, 500);
-        }, 1000);
+        }, 1300);
       }
     }
 
@@ -533,7 +533,7 @@
     let lastTime = performance.now();
 
     function loop(now) {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      const dt = Math.min((now - lastTime) / 1300, 0.05);
       lastTime = now;
 
       ctx.clearRect(0, 0, W, H);
