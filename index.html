@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="preload" href="sound.mp3" as="audio">
+  <link rel="preload" href="sound.mp3?v=2" as="audio">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -135,7 +135,7 @@
       transform: translateY(0);
     }
 
-    /* Поздравление — крупное, под сердцем, в 4 строки */
+    /* Поздравление */
     #greeting {
       top: 68%;
       width: 92%;
@@ -166,10 +166,16 @@
       50%      { transform: translate(-50%, -6px) scale(1.04) rotate(1.4deg); }
       75%      { transform: translate(calc(-50% + 2px), -3px) scale(1.02) rotate(0deg); }
     }
+
+    #soundPlayer {
+      display: none;
+    }
   </style>
 </head>
 <body>
   <div id="app">
+    <audio id="soundPlayer" src="sound.mp3?v=2" preload="auto" playsinline></audio>
+
     <canvas id="heartCanvas"></canvas>
 
     <div id="tapPrompt" class="glitch-text">НАЖМИ НА ЭКРАН</div>
@@ -186,7 +192,6 @@
 
   <script>
     // ========== НАСТРОЙКИ ЗВУКА ==========
-    const SOUND_FILE = 'sound.mp3'; // MP3 128 kbps, желательно до 150 КБ, без тишины в начале
     const SOUND_VOLUME = 0.65;
 
     // ========== TELEGRAM ==========
@@ -206,6 +211,7 @@
     const storyWrapEl = document.getElementById('story-wrap');
     const storyEl = document.getElementById('story');
     const greetingEl = document.getElementById('greeting');
+    const soundPlayer = document.getElementById('soundPlayer');
 
     let W = 0, H = 0, DPR = 1;
 
@@ -269,12 +275,17 @@
     let nextHeartGlitch = performance.now() + 800;
     let heartGlitchEnd = 0;
 
-    // ========== AUDIO (МГНОВЕННЫЙ HTML5 AUDIO) ==========
-    const audioPlayer = new Audio();
-    audioPlayer.preload = 'auto';
-    audioPlayer.src = SOUND_FILE;
-    audioPlayer.volume = SOUND_VOLUME;
-    audioPlayer.load(); // сразу начинаем грузить в память
+    // ========== AUDIO ==========
+    soundPlayer.volume = SOUND_VOLUME;
+    soundPlayer.load();
+
+    soundPlayer.addEventListener('error', () => {
+      const err = soundPlayer.error;
+      console.warn(
+        'Audio error:',
+        err ? { code: err.code, message: err.message } : 'unknown'
+      );
+    });
 
     let soundStarted = false;
 
@@ -287,19 +298,18 @@
       }
 
       try {
-        // Не сбрасываем currentTime перед первым запуском — это создаёт задержку
-        const p = audioPlayer.play();
+        const p = soundPlayer.play();
         if (p && p.then) {
           p.then(() => {
             soundStarted = true;
           }).catch((err) => {
-            console.warn('Ошибка запуска звука:', err);
+            console.warn('Play error:', err && err.name, err && err.message);
           });
         } else {
           soundStarted = true;
         }
       } catch (e) {
-        console.warn('Ошибка запуска звука:', e);
+        console.warn('Play exception:', e);
       }
     }
 
@@ -462,24 +472,19 @@
     }
 
     // ========== TAP START ==========
-    let fallbackAudioArmed = false;
-
-    function handleStartTap() {
+    function handleStartTap(e) {
       if (phase !== 'intro') return;
 
-      // Мгновенный запуск звука синхронно в жесте
-      tryPlaySound();
-
-      // Страховка для iOS: если на pointerdown браузер не разблокировал аудио,
-      // пробуем ещё раз на touchend/click, пока звук не запустился
-      if (!soundStarted && !fallbackAudioArmed) {
-        fallbackAudioArmed = true;
-        document.addEventListener('touchend', tryPlaySound, { passive: true, once: true });
-        document.addEventListener('click', tryPlaySound, { passive: true, once: true });
+      // На тач-устройствах игнорируем pointerdown, ждём touchend/click,
+      // т.к. iOS WebKit не разрешает <audio>.play() в touchstart/pointerdown.
+      if (e && e.type === 'pointerdown' && (!e.pointerType || e.pointerType !== 'mouse')) {
+        return;
       }
 
+      tryPlaySound();
+
       app.removeEventListener('pointerdown', handleStartTap);
-      app.removeEventListener('touchstart', handleStartTap);
+      app.removeEventListener('touchend', handleStartTap);
       app.removeEventListener('click', handleStartTap);
 
       tapPromptEl.classList.remove('show');
@@ -555,7 +560,6 @@
           greetingEl.classList.add('show');
         }
       } else if (phase === 'final') {
-        // Плавное двойное сердцебиение
         beatTime += dt;
         const BEAT_PERIOD = 0.95;
         const bt = beatTime % BEAT_PERIOD;
@@ -585,7 +589,7 @@
     });
 
     app.addEventListener('pointerdown', handleStartTap, { passive: true });
-    app.addEventListener('touchstart', handleStartTap, { passive: true });
+    app.addEventListener('touchend', handleStartTap, { passive: true });
     app.addEventListener('click', handleStartTap);
   </script>
 </body>
