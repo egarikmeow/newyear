@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="preload" href="sound.mp3" as="audio">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -152,7 +153,6 @@
       animation: textSwayBottom 3.2s ease-in-out infinite;
     }
 
-    /* Заметное, но плавное покачивание */
     @keyframes textSwayCenter {
       0%, 100% { transform: translate(-50%, -50%) rotate(-1.8deg) scale(1); }
       25%      { transform: translate(calc(-50% - 3px), calc(-50% - 3px)) rotate(0deg) scale(1.03); }
@@ -186,7 +186,7 @@
 
   <script>
     // ========== НАСТРОЙКИ ЗВУКА ==========
-    const SOUND_FILE = 'sound.wav'; // лучше .mp3/.ogg для быстрой загрузки на мобильных
+    const SOUND_FILE = 'sound.mp3'; // MP3 128 kbps, желательно до 150 КБ, без тишины в начале
     const SOUND_VOLUME = 0.65;
 
     // ========== TELEGRAM ==========
@@ -269,101 +269,34 @@
     let nextHeartGlitch = performance.now() + 800;
     let heartGlitchEnd = 0;
 
-    // ========== AUDIO (ПРЕДЗАГРУЗКА И МГНОВЕННЫЙ СТАРТ) ==========
-    const htmlAudio = new Audio(SOUND_FILE);
-    htmlAudio.preload = 'auto';
-    htmlAudio.volume = SOUND_VOLUME;
+    // ========== AUDIO (МГНОВЕННЫЙ HTML5 AUDIO) ==========
+    const audioPlayer = new Audio();
+    audioPlayer.preload = 'auto';
+    audioPlayer.src = SOUND_FILE;
+    audioPlayer.volume = SOUND_VOLUME;
+    audioPlayer.load(); // сразу начинаем грузить в память
 
-    let audioCtx = null;
-    let soundBuffer = null;
-    let audioPlayed = false;
-    let pendingWebAudioPlay = false;
-
-    function initAudioPreload() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-
-        audioCtx = new AudioCtx();
-
-        // Предзагружаем и декодируем звук в память, чтобы на тапе не было задержки
-        fetch(SOUND_FILE)
-          .then(r => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.arrayBuffer();
-          })
-          .then(ab => new Promise((resolve, reject) => {
-            audioCtx.decodeAudioData(ab, resolve, reject);
-          }))
-          .then(buf => {
-            soundBuffer = buf;
-            if (pendingWebAudioPlay && !audioPlayed) {
-              pendingWebAudioPlay = false;
-              tryPlaySound();
-            }
-          })
-          .catch(err => console.warn('Audio preload error:', err));
-      } catch (e) {
-        console.warn('AudioContext init error:', e);
-      }
-    }
-
-    function playBufferInstant() {
-      if (audioPlayed || !audioCtx || !soundBuffer) return;
-      if (audioCtx.state !== 'running') return;
-
-      audioPlayed = true;
-      const source = audioCtx.createBufferSource();
-      source.buffer = soundBuffer;
-      const gain = audioCtx.createGain();
-      gain.gain.value = SOUND_VOLUME;
-      source.connect(gain).connect(audioCtx.destination);
-      source.start(0);
-    }
+    let soundStarted = false;
 
     function tryPlaySound() {
-      if (audioPlayed) return;
+      if (soundStarted) return;
 
-      // iOS: игнорировать беззвучный переключатель
+      // iOS: обходим беззвучный переключатель
       if ('audioSession' in navigator) {
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
 
-      // 1. Мгновенный запуск через уже декодированный Web Audio буфер
-      if (audioCtx && soundBuffer) {
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().then(() => {
-            playBufferInstant();
-          }).catch(() => {});
-        } else {
-          playBufferInstant();
-        }
-        return;
-      }
-
-      // 2. Если буфер ещё не готов — ставим в очередь и пробуем разблокировать контекст
-      if (audioCtx) {
-        pendingWebAudioPlay = true;
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
-        }
-      }
-
-      // 3. Fallback на HTML5 Audio
       try {
-        htmlAudio.currentTime = 0;
-        const p = htmlAudio.play();
+        // Не сбрасываем currentTime перед первым запуском — это создаёт задержку
+        const p = audioPlayer.play();
         if (p && p.then) {
           p.then(() => {
-            if (!soundBuffer) {
-              audioPlayed = true;
-              pendingWebAudioPlay = false;
-            }
+            soundStarted = true;
           }).catch((err) => {
             console.warn('Ошибка запуска звука:', err);
           });
         } else {
-          audioPlayed = true;
+          soundStarted = true;
         }
       } catch (e) {
         console.warn('Ошибка запуска звука:', e);
@@ -534,9 +467,12 @@
     function handleStartTap() {
       if (phase !== 'intro') return;
 
+      // Мгновенный запуск звука синхронно в жесте
       tryPlaySound();
 
-      if (!audioPlayed && !fallbackAudioArmed) {
+      // Страховка для iOS: если на pointerdown браузер не разблокировал аудио,
+      // пробуем ещё раз на touchend/click, пока звук не запустился
+      if (!soundStarted && !fallbackAudioArmed) {
         fallbackAudioArmed = true;
         document.addEventListener('touchend', tryPlaySound, { passive: true, once: true });
         document.addEventListener('click', tryPlaySound, { passive: true, once: true });
@@ -641,7 +577,6 @@
     }
 
     // ========== INIT ==========
-    initAudioPreload();
     resize();
     requestAnimationFrame(loop);
 
