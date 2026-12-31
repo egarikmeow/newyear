@@ -42,17 +42,18 @@
       background: #000000;
     }
 
-    /* Глитч-текст (теперь с поддержкой переноса строк) */
+    /* Глитч-текст (поддержка переноса строк) */
     .glitch-text {
       position: absolute;
       left: 50%;
       font-family: 'Press Start 2P', 'Courier New', monospace;
       font-weight: 400;
-      line-height: 1.45;
+      line-height: 1.55;
       letter-spacing: 0.03em;
       text-transform: uppercase;
-      white-space: normal;
+      white-space: pre-line;
       word-break: break-word;
+      overflow-wrap: break-word;
       text-align: center;
       color: #ff1e42;
       text-shadow: 0 0 10px rgba(255, 30, 66, 0.55);
@@ -69,8 +70,9 @@
       height: 100%;
       pointer-events: none;
       text-transform: uppercase;
-      white-space: normal;
+      white-space: pre-line;
       word-break: break-word;
+      overflow-wrap: break-word;
       text-align: center;
       line-height: inherit;
     }
@@ -175,13 +177,13 @@
       transform: translateY(0);
     }
 
-    /* Поздравление — аккуратно в несколько строк по центру */
+    /* Поздравление — строго в рамках мини-аппа, в несколько строк */
     #greeting {
-      top: 64%;
+      top: 60%;
       width: 90%;
-      max-width: 380px;
-      font-size: clamp(9px, 2.7vw, 14px);
-      line-height: 1.6;
+      max-width: 360px;
+      font-size: clamp(9px, 2.7vw, 13px);
+      line-height: 1.65;
       transform: translate(-50%, 12px) scale(0.92);
       opacity: 0;
       transition: opacity 0.15s ease, transform 0.20s cubic-bezier(0.22, 1, 0.36, 1);
@@ -221,7 +223,11 @@
     <div id="story-wrap">
       <div id="story"></div>
     </div>
-    <div id="greeting" class="glitch-text" data-text="С НОВЫМ ГОДОМ! БУДЬ СЧАСТЛИВА И ПРОВЕДИ ЕГО ОЧЕНЬ ХОРОШО!">С НОВЫМ ГОДОМ! БУДЬ СЧАСТЛИВА И ПРОВЕДИ ЕГО ОЧЕНЬ ХОРОШО!</div>
+    <div id="greeting" class="glitch-text"
+         data-text="С НОВЫМ ГОДОМ!&#10;БУДЬ СЧАСТЛИВА&#10;И ПРОВЕДИ ЕГО&#10;ОЧЕНЬ ХОРОШО!">С НОВЫМ ГОДОМ!
+БУДЬ СЧАСТЛИВА
+И ПРОВЕДИ ЕГО
+ОЧЕНЬ ХОРОШО!</div>
   </div>
 
   <script>
