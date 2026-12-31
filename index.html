@@ -42,7 +42,7 @@
       background: #000000;
     }
 
-    /* Лёгкий и читаемый глитч-текст (без обрезки слоёв) */
+    /* Чистый текст с лёгким покачиванием */
     .glitch-text {
       position: absolute;
       left: 50%;
@@ -56,16 +56,9 @@
       overflow-wrap: break-word;
       text-align: center;
       color: #ff1e42;
-      text-shadow:
-        -1.4px 0 rgba(0, 240, 255, 0.75),
-         1.4px 0 rgba(255, 0, 85, 0.75),
-         0 0 10px rgba(255, 30, 66, 0.45);
+      text-shadow: 0 0 10px rgba(255, 30, 66, 0.55);
       pointer-events: none;
       z-index: 10;
-      animation: subtleGlitch 3.4s infinite steps(1, end);
-    }
-    .glitch-text.burst {
-      animation: burstGlitch 0.18s steps(2, end) 2;
     }
 
     /* Стартовый экран */
@@ -75,16 +68,16 @@
       transform: translate(-50%, -50%) scale(1);
       opacity: 0;
       font-size: clamp(11px, 3.4vw, 17px);
-      transition: opacity 0.4s ease, transform 0.4s ease;
+      transition: opacity 0.4s ease;
       z-index: 30;
     }
     #tapPrompt.show {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      animation: textSwayCenter 3.2s ease-in-out infinite;
     }
     #tapPrompt.hide {
       opacity: 0;
-      transform: translate(-50%, -58%) scale(0.94);
+      animation: none;
     }
 
     /* Обёртка истории */
@@ -156,55 +149,17 @@
     #greeting.show {
       opacity: 1;
       transform: translate(-50%, 0) scale(1);
+      animation: textSwayBottom 3.4s ease-in-out infinite;
     }
 
-    @keyframes subtleGlitch {
-      0%, 86%, 100% {
-        text-shadow:
-          -1.4px 0 rgba(0, 240, 255, 0.75),
-           1.4px 0 rgba(255, 0, 85, 0.75),
-           0 0 10px rgba(255, 30, 66, 0.45);
-        transform: translate(-50%, 0);
-      }
-      87% {
-        text-shadow:
-          -3px 0 rgba(0, 240, 255, 0.9),
-           3px 0 rgba(255, 0, 85, 0.9),
-           0 0 12px rgba(255, 30, 66, 0.6);
-        transform: translate(calc(-50% - 2px), 0) skewX(-2deg);
-      }
-      89% {
-        text-shadow:
-           2px 0 rgba(0, 240, 255, 0.85),
-          -2px 0 rgba(255, 0, 85, 0.85),
-           0 0 10px rgba(255, 30, 66, 0.5);
-        transform: translate(calc(-50% + 2px), 0);
-      }
-      91% {
-        text-shadow:
-          -1.4px 0 rgba(0, 240, 255, 0.75),
-           1.4px 0 rgba(255, 0, 85, 0.75),
-           0 0 10px rgba(255, 30, 66, 0.45);
-        transform: translate(-50%, 0);
-      }
+    @keyframes textSwayCenter {
+      0%, 100% { transform: translate(-50%, -50%) rotate(-0.5deg); }
+      50% { transform: translate(-50%, calc(-50% - 3px)) rotate(0.5deg); }
     }
 
-    @keyframes burstGlitch {
-      0% {
-        transform: translate(calc(-50% - 3px), 0) skewX(-5deg);
-        text-shadow:
-          -4px 0 rgba(0, 240, 255, 0.95),
-           4px 0 rgba(255, 0, 85, 0.95);
-      }
-      50% {
-        transform: translate(calc(-50% + 3px), 1px) skewX(4deg);
-        text-shadow:
-           3.5px 0 rgba(0, 240, 255, 0.9),
-          -3.5px 0 rgba(255, 0, 85, 0.9);
-      }
-      100% {
-        transform: translate(-50%, 0);
-      }
+    @keyframes textSwayBottom {
+      0%, 100% { transform: translate(-50%, 0) scale(1) rotate(-0.35deg); }
+      50% { transform: translate(-50%, -2.5px) scale(1) rotate(0.35deg); }
     }
   </style>
 </head>
@@ -431,22 +386,11 @@
       drawHeartStroke('#ff1e42', 1.0, jitterX, jitterY, lw, progress, scaleMultiplier, offsetY, true);
     }
 
-    // ========== GLITCH BURSTS ==========
-    let nextBurst = performance.now() + 1200;
-    function triggerGlitchBurst(el, now) {
-      if (now < nextBurst) return;
-      nextBurst = now + 1400 + Math.random() * 1800;
-      el.classList.remove('burst');
-      void el.offsetWidth;
-      el.classList.add('burst');
-      setTimeout(() => el.classList.remove('burst'), 280);
-    }
-
     // ========== STORY ==========
     const storyLines = [
       'Привет!',
-      'Надеюсь у тебя всё хорошо',
-      'Сегодня новый год',
+      'Надеюсь, у тебя всё хорошо',
+      'Уже новый год',
       'Так что.. Смотри!'
     ];
     let storyIndex = 0;
@@ -510,12 +454,6 @@
     }
 
     // ========== TAP START ==========
-    let introBurstTimer = setInterval(() => {
-      if (phase === 'intro') {
-        triggerGlitchBurst(tapPromptEl, performance.now());
-      }
-    }, 600);
-
     let fallbackAudioArmed = false;
 
     function handleStartTap() {
@@ -535,7 +473,6 @@
 
       tapPromptEl.classList.remove('show');
       tapPromptEl.classList.add('hide');
-      clearInterval(introBurstTimer);
 
       phase = 'story';
       storyIndex = 0;
@@ -605,7 +542,6 @@
           heartThicknessScale = 0.38;
           beatTime = 0;
           greetingEl.classList.add('show');
-          nextBurst = now + 600;
         }
       } else if (phase === 'final') {
         // Плавное двойное сердцебиение
@@ -624,10 +560,6 @@
         heartThicknessScale = 0.38 * (1 + pulse * 0.07);
 
         drawHeartOutline(1, beatScale, finalOffsetY);
-
-        if (greetingEl.classList.contains('show')) {
-          triggerGlitchBurst(greetingEl, now);
-        }
       }
 
       requestAnimationFrame(loop);
