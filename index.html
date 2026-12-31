@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>С Новым годом ❤️</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      overflow: hidden;
+      font-family: 'Press Start 2P', 'Courier New', monospace;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      height: 100%;
+      height: 100dvh;
+      background: #000000;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    #heartCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+    }
+
+    /* Общий стиль глитч-текста (для стартового экрана и поздравления) */
+    .glitch-text {
+      position: absolute;
+      left: 50%;
+      font-family: 'Press Start 2P', 'Courier New', monospace;
+      font-weight: 400;
+      line-height: 1.25;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      text-align: center;
+      color: #ff1e42;
+      text-shadow: 0 0 10px rgba(255, 30, 66, 0.55);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .glitch-text::before,
+    .glitch-text::after {
+      content: attr(data-text);
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+    .glitch-text::before {
+      color: #00f0ff;
+      text-shadow: -2px 0 #00f0ff;
+      transform: translate(-2px, -1px);
+      clip-path: polygon(0 0, 100% 0, 100% 38%, 0 38%);
+      animation: glitchTop 2.2s infinite linear alternate-reverse;
+      opacity: 0.85;
+    }
+    .glitch-text::after {
+      color: #ff0055;
+      text-shadow: 2px 0 #ff0055;
+      transform: translate(2px, 1px);
+      clip-path: polygon(0 62%, 100% 62%, 100% 100%, 0 100%);
+      animation: glitchBottom 1.7s infinite linear alternate-reverse;
+      opacity: 0.85;
+    }
+    .glitch-text.burst {
+      animation: glitchSkew 0.14s steps(2, end) 2;
+    }
+    .glitch-text.burst::before {
+      transform: translate(-5px, -2px);
+      clip-path: polygon(0 15%, 100% 15%, 100% 45%, 0 45%);
+    }
+    .glitch-text.burst::after {
+      transform: translate(5px, 2px);
+      clip-path: polygon(0 55%, 100% 55%, 100% 88%, 0 88%);
+    }
+
+    /* Стартовый текст по центру */
+    #tapPrompt {
+      top: 50%;
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 0;
+      font-size: clamp(11px, 3.4vw, 17px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      z-index: 30;
+    }
+    #tapPrompt.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    #tapPrompt.hide {
+      opacity: 0;
+      transform: translate(-50%, -58%) scale(0.94);
+    }
+
+    /* История: строки, добавляемые по одной */
+    #story {
+      position: absolute;
+      left: 50%;
+      top: 34%;
+      transform: translateX(-50%);
+      width: 90%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(10px, 2.4vw, 18px);
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    #story.hide {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-14px);
+    }
+    .story-line {
+      font-family: 'Press Start 2P', 'Courier New', monospace;
+      font-size: clamp(8px, 2.4vw, 13px);
+      line-height: 1.55;
+      letter-spacing: 0.02em;
+      text-align: center;
+      color: #ff1e42;
+      text-shadow: 0 0 8px rgba(255, 30, 66, 0.5);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: normal;
+      max-width: 100%;
+      word-break: break-word;
+    }
+    .story-line.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Поздравление под сердцем */
+    #greeting {
+      top: 64%;
+      transform: translate(-50%, 12px) scale(0.92);
+      opacity: 0;
+      font-size: clamp(12px, 3.6vw, 19px);
+      transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 10;
+    }
+    #greeting.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    @keyframes glitchTop {
+      0%   { clip-path: polygon(0 0, 100% 0, 100% 32%, 0 32%); transform: translate(-2px, -1px); }
+      25%  { clip-path: polygon(0 12%, 100% 12%, 100% 44%, 0 44%); transform: translate(2px, 0); }
+      50%  { clip-path: polygon(0 4%, 100% 4%, 100% 28%, 0 28%); transform: translate(-1px, 1px); }
+      75%  { clip-path: polygon(0 20%, 100% 20%, 100% 40%, 0 40%); transform: translate(1px, -1px); }
+      100% { clip-path: polygon(0 0, 100% 0, 100% 38%, 0 38%); transform: translate(-2px, 0); }
+    }
+    @keyframes glitchBottom {
+      0%   { clip-path: polygon(0 62%, 100% 62%, 100% 100%, 0 100%); transform: translate(2px, 1px); }
+      33%  { clip-path: polygon(0 54%, 100% 54%, 100% 86%, 0 86%); transform: translate(-2px, 0); }
+      66%  { clip-path: polygon(0 70%, 100% 70%, 100% 100%, 0 100%); transform: translate(1px, -1px); }
+      100% { clip-path: polygon(0 62%, 100% 62%, 100% 100%, 0 100%); transform: translate(2px, 1px); }
+    }
+    @keyframes glitchSkew {
+      0%   { transform: translate(-50%, -50%) skewX(0deg); }
+      25%  { transform: translate(calc(-50% - 3px), -50%) skewX(-6deg); }
+      50%  { transform: translate(calc(-50% + 3px), -50%) skewX(5deg); }
+      75%  { transform: translate(calc(-50% - 2px), -51%) skewX(-3deg); }
+      100% { transform: translate(-50%, -50%) skewX(0deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="heartCanvas"></canvas>
+    <div id="tapPrompt" class="glitch-text" data-text="НАЖМИ НА ЭКРАН">НАЖМИ НА ЭКРАН</div>
+    <div id="story"></div>
+    <div id="greeting" class="glitch-text" data-text="С НОВЫМ ГОДОМ">С НОВЫМ ГОДОМ</div>
+  </div>
+
+  <script>
+    // ========== НАСТРОЙКИ ЗВУКА ==========
+    const SOUND_FILE = 'sound.wav'; // свой файл в корне репозитория
+    const SOUND_VOLUME = 0.65;
+    const SOUND_INTERVAL = 0.18;    // повтор звука при рисовании
+
+    // ========== TELEGRAM ==========
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+      if (tg.setHeaderColor) tg.setHeaderColor('#000000');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
+    }
+
+    const app = document.getElementById('app');
+    const canvas = document.getElementById('heartCanvas');
+    const ctx = canvas.getContext('2d');
+    const tapPromptEl = document.getElementById('tapPrompt');
+    const storyEl = document.getElementById('story');
+    const greetingEl = document.getElementById('greeting');
+
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      const rect = app.getBoundingClientRect();
+      W = Math.max(1, Math.floor(rect.width));
+      H = Math.max(1, Math.floor(rect.height));
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+      initParticles();
+      finalOffsetY = -Math.min(H * 0.075, 52);
+      if (phase === 'final' || phase === 'transition') {
+        currentOffsetY = finalOffsetY;
+      }
+    }
+
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(app);
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+    if (tg && tg.onEvent) tg.onEvent('viewportChanged', resize);
+
+    // ========== HEART GEOMETRY ==========
+    const TOTAL_POINTS = 220;
+    const rawPoints = [];
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < TOTAL_POINTS; i++) {
+      const t = (i / TOTAL_POINTS) * Math.PI * 2;
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      rawPoints.push({ x, y });
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    const centerYGeom = (minY + maxY) / 2;
+    const HEART_POINTS = rawPoints.map(p => ({ x: p.x, y: p.y - centerYGeom }));
+
+    // ========== STATE ==========
+    // intro -> story -> drawing -> wait -> transition -> final
+    let phase = 'intro';
+    let drawProgress = 0;
+    let waitStart = 0;
+    let transitionStart = 0;
+
+    const HEART_DIVIDER = 55;
+    const BASE_SCALE = 1.0;
+    let currentOffsetY = 0;
+    let finalOffsetY = -40;
+
+    // Глитч сердца
+    let jitterX = 0, jitterY = 0;
+    let currentChroma = 1.0;
+    let nextJitterTime = 0;
+    let nextHeartGlitch = performance.now() + 800;
+    let heartGlitchEnd = 0;
+
+    // Аудио
+    let audioCtx = null;
+    let soundBuffer = null;
+    let audioUnlocked = false;
+    let pendingPlayOnLoad = false;
+    let drawSoundTimer = 0;
+
+    function initAudioPreload() {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) {
+        return;
+      }
+      fetch(SOUND_FILE)
+        .then(r => {
+          if (!r.ok) throw new Error('HTTP ' + r.status + ' — нет файла ' + SOUND_FILE);
+          return r.arrayBuffer();
+        })
+        .then(ab => audioCtx.decodeAudioData(ab))
+        .then(buf => {
+          soundBuffer = buf;
+          if (pendingPlayOnLoad && audioUnlocked) {
+            pendingPlayOnLoad = false;
+            playSoundNow();
+          }
+        })
+        .catch(e => console.warn('Ошибка загрузки звука:', e));
+    }
+
+    function playSoundNow() {
+      if (!audioCtx || audioCtx.state !== 'running') return;
+      if (!soundBuffer) {
+        pendingPlayOnLoad = true;
+        return;
+      }
+      const source = audioCtx.createBufferSource();
+      source.buffer = soundBuffer;
+      const gain = audioCtx.createGain();
+      gain.gain.value = SOUND_VOLUME;
+      source.connect(gain).connect(audioCtx.destination);
+      source.start(0);
+    }
+
+    function unlockAudioAtTap() {
+      if (!audioCtx) initAudioPreload();
+      if (!audioCtx) return;
+
+      // Разблокировка внутри жеста
+      try {
+        const silent = audioCtx.createBuffer(1, 1, 22050);
+        const src = audioCtx.createBufferSource();
+        src.buffer = silent;
+        src.connect(audioCtx.destination);
+        src.start(0);
+      } catch (e) {}
+
+      const afterResume = () => {
+        audioUnlocked = true;
+        playSoundNow(); // звук в момент нажатия
+      };
+
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().then(afterResume).catch(() => {});
+      } else {
+        afterResume();
+      }
+    }
+
+    // ========== PARTICLES ==========
+    let particles = [];
+    function initParticles() {
+      particles = [];
+      if (!W || !H) return;
+      const count = Math.max(20, Math.min(42, Math.floor((W * H) / 15000)));
+      for (let i = 0; i < count; i++) particles.push(createParticle(true));
+    }
+    function createParticle(randomY = false) {
+      return {
+        x: Math.random() * W,
+        y: randomY ? Math.random() * H : -25,
+        size: 6 + Math.random() * 10,
+        speed: 0.45 + Math.random() * 0.8,
+        opacity: 0.14 + Math.random() * 0.26,
+        color: Math.random() > 0.5 ? '#ff5c7a' : '#ff1e42'
+      };
+    }
+
+    function drawSmallHeart(x, y, size, color) {
+      const s = size / 16;
+      ctx.beginPath();
+      ctx.fillStyle = color;
+      for (let i = 0; i < HEART_POINTS.length; i++) {
+        const p = HEART_POINTS[i];
+        const px = x + p.x * s;
+        const py = y - p.y * s;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawParticles(dt) {
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.y += p.speed * dt * 60;
+        if (p.y > H + 25) particles[i] = createParticle(false);
+
+        ctx.save();
+        ctx.globalAlpha = p.opacity;
+        drawSmallHeart(p.x, p.y, p.size, p.color);
+        ctx.restore();
+      }
+    }
+
+    // ========== HEART DRAWING ==========
+    function getHeartScale() {
+      return Math.min(W, H) / HEART_DIVIDER;
+    }
+
+    function drawHeartStroke(color, alpha, dx, dy, lineWidth, progress, scaleMultiplier, baseOffsetY, glow) {
+      const centerX = W / 2 + dx;
+      const centerY = H / 2 + baseOffsetY + dy;
+      const s = getHeartScale() * scaleMultiplier;
+      const visible = Math.floor(progress * TOTAL_POINTS);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (glow) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
+      } else {
+        ctx.shadowBlur = 0;
+      }
+
+      for (let i = 0; i <= visible && i < HEART_POINTS.length; i++) {
+        const p = HEART_POINTS[i];
+        const x = centerX + p.x * s;
+        const y = centerY - p.y * s;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawHeartOutline(progress, scaleMultiplier, offsetY) {
+      const lw = Math.max(4.0, getHeartScale() * 0.24);
+
+      drawHeartStroke('#00f0ff', 0.42, jitterX - currentChroma, jitterY, lw, progress, scaleMultiplier, offsetY, false);
+      drawHeartStroke('#ff0055', 0.42, jitterX + currentChroma, jitterY, lw, progress, scaleMultiplier, offsetY, false);
+      drawHeartStroke('#ff1e42', 1.0, jitterX, jitterY, lw, progress, scaleMultiplier, offsetY, true);
+    }
+
+    // ========== GLITCH BURSTS ==========
+    let nextBurst = performance.now() + 1200;
+    function triggerGlitchBurst(el, now) {
+      if (now < nextBurst) return;
+      nextBurst = now + 1400 + Math.random() * 1800;
+      el.classList.remove('burst');
+      void el.offsetWidth;
+      el.classList.add('burst');
+      setTimeout(() => el.classList.remove('burst'), 280);
+    }
+
+    // ========== STORY SEQUENCE ==========
+    const storyLines = [
+      'Привет!',
+      'Надеюсь у тебя всё хорошо',
+      'Сегодня новый год',
+      'Так что..',
+      'Смотри!'
+    ];
+    let storyIndex = 0;
+
+    function showNextStoryLine() {
+      if (storyIndex >= storyLines.length) return;
+
+      const line = document.createElement('div');
+      line.className = 'story-line';
+      line.textContent = storyLines[storyIndex];
+      storyEl.appendChild(line);
+
+      // Запуск плавного появления
+      requestAnimationFrame(() => line.classList.add('visible'));
+
+      storyIndex++;
+
+      if (storyIndex < storyLines.length) {
+        setTimeout(showNextStoryLine, 3000);
+      } else {
+        // После "Смотри!" ждём 2 секунды и убираем все строки
+        setTimeout(() => {
+          storyEl.classList.add('hide');
+          setTimeout(() => {
+            storyEl.style.display = 'none';
+            startScene();
+          }, 500); // длительность fade-out
+        }, 2000);
+      }
+    }
+
+    function startScene() {
+      phase = 'drawing';
+      drawProgress = 0;
+      drawSoundTimer = 0;
+    }
+
+    // ========== TAP START ==========
+    let introBurstTimer = setInterval(() => {
+      if (phase === 'intro') {
+        triggerGlitchBurst(tapPromptEl, performance.now());
+      }
+    }, 600);
+
+    function handleStartTap() {
+      if (phase !== 'intro') return;
+
+      app.removeEventListener('pointerdown', handleStartTap);
+      app.removeEventListener('touchstart', handleStartTap);
+      app.removeEventListener('click', handleStartTap);
+
+      // 1. Разблокировка и звук в момент нажатия
+      unlockAudioAtTap();
+
+      // 2. Плавно убираем стартовый текст
+      tapPromptEl.classList.remove('show');
+      tapPromptEl.classList.add('hide');
+      clearInterval(introBurstTimer);
+
+      // 3. Запускаем последовательность строк
+      phase = 'story';
+      storyIndex = 0;
+      showNextStoryLine();
+    }
+
+    // ========== MAIN LOOP ==========
+    let lastTime = performance.now();
+
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // На стартовом экране и во время текстов — только чёрный фон
+      if (phase === 'intro' || phase === 'story') {
+        requestAnimationFrame(loop);
+        return;
+      }
+
+      // Сцена: падающие сердечки
+      drawParticles(dt);
+
+      // Глитч сердца
+      if (now > nextHeartGlitch) {
+        heartGlitchEnd = now + 120;
+        nextHeartGlitch = now + 1300 + Math.random() * 1800;
+      }
+      if (now > nextJitterTime) {
+        const isGlitch = now < heartGlitchEnd;
+        const amp = isGlitch ? 5.5 : 1.0;
+        jitterX = (Math.random() - 0.5) * 2 * amp;
+        jitterY = (Math.random() - 0.5) * 2 * amp;
+        currentChroma = isGlitch ? 4.5 + Math.random() * 2 : 1.0 + Math.random() * 0.5;
+        nextJitterTime = now + (isGlitch ? 35 : 90);
+      }
+
+      if (phase === 'drawing') {
+        drawProgress += dt / 2.5;
+
+        // Звук сопровождает рисование
+        if (audioUnlocked) {
+          drawSoundTimer -= dt;
+          if (drawSoundTimer <= 0) {
+            playSoundNow();
+            drawSoundTimer = SOUND_INTERVAL;
+          }
+        }
+
+        currentOffsetY = 0;
+        drawHeartOutline(Math.min(drawProgress, 1), BASE_SCALE, currentOffsetY);
+
+        if (drawProgress >= 1) {
+          phase = 'wait';
+          waitStart = now;
+        }
+      } else if (phase === 'wait') {
+        drawHeartOutline(1, BASE_SCALE, 0);
+        if (now - waitStart >= 1500) {
+          phase = 'transition';
+          transitionStart = now;
+        }
+      } else if (phase === 'transition') {
+        const t = Math.min((now - transitionStart) / 500, 1);
+        const ease = 1 - Math.pow(1 - t, 3);
+        currentOffsetY = finalOffsetY * ease;
+
+        drawHeartOutline(1, BASE_SCALE, currentOffsetY);
+
+        if (t >= 1) {
+          phase = 'final';
+          currentOffsetY = finalOffsetY;
+          greetingEl.classList.add('show');
+          nextBurst = now + 600;
+        }
+      } else if (phase === 'final') {
+        drawHeartOutline(1, BASE_SCALE, finalOffsetY);
+
+        if (greetingEl.classList.contains('show')) {
+          triggerGlitchBurst(greetingEl, now);
+        }
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    // ========== INIT ==========
+    initAudioPreload();
+    resize();
+    requestAnimationFrame(loop);
+
+    requestAnimationFrame(() => {
+      tapPromptEl.classList.add('show');
+    });
+
+    app.addEventListener('pointerdown', handleStartTap, { passive: true });
+    app.addEventListener('touchstart', handleStartTap, { passive: true });
+    app.addEventListener('click', handleStartTap);
+  </script>
+</body>
+</html>
